@@ -4,9 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"path/filepath"
 	"net/url"
 	"os"
+	"path/filepath"
+
 	htgotts "github.com/hegedustibor/htgo-tts" // Example TTS lib
 	voices "github.com/hegedustibor/htgo-tts/voices"
 )
@@ -25,7 +26,7 @@ func speechHandler(f func(string) error) *speechHandlerWrapper {
 
 func newSpeechSample(speech htgotts.Speech, text string) (*Sample, error) {
 	escapedText := url.QueryEscape(text)
-	filename := filepath.Join(speech.Folder, escapedText + ".mp3")
+	filename := filepath.Join(speech.Folder, escapedText+".mp3")
 
 	if _, err := os.Stat(filename); errors.Is(err, os.ErrNotExist) {
 		log.Printf("generating speech file for text='%s'", text)
@@ -61,27 +62,29 @@ func (g *Generator) GenerateClueStream(samplesPerBeat int, target *Sample, gain 
 		targetBar := clue.Bar
 		text := clue.Name
 
-		// Calculate internal indices. 
+		// Calculate internal indices.
 		// Remember: We have a 2-measure count-in at the start of the buffer.
 		actualTargetBar := targetBar + g.CountInBars
-		
+
 		// 1. Place the "1 2 3 4" countdown in the measure BEFORE the target
 		countdownBar := actualTargetBar - 1
 		labelBar := actualTargetBar - 1
 		if countdownBar >= 0 && labelBar >= 0 {
-			for b := 0; b < g.BeatsPerBar; b++ {
-				var err error
-				countText := fmt.Sprintf("%d", g.BeatsPerBar-b)
-				// Fetch/Generate TTS for "4", "3", etc.
-				voiceSample, err := newSpeechSample(speech, countText)
-				if err != nil {
-					return err
-				}
-				
-				offset := (countdownBar * g.BeatsPerBar * samplesPerBeat) + (b * samplesPerBeat)
-				err = target.MixIn(voiceSample, offset, gain)
-				if err != nil {
-					return err
+			if g.ClueContdown {
+				for b := 0; b < g.BeatsPerBar; b++ {
+					var err error
+					countText := fmt.Sprintf("%d", g.BeatsPerBar-b)
+					// Fetch/Generate TTS for "4", "3", etc.
+					voiceSample, err := newSpeechSample(speech, countText)
+					if err != nil {
+						return err
+					}
+
+					offset := (countdownBar * g.BeatsPerBar * samplesPerBeat) + (b * samplesPerBeat)
+					err = target.MixIn(voiceSample, offset, gain)
+					if err != nil {
+						return err
+					}
 				}
 			}
 
@@ -90,8 +93,8 @@ func (g *Generator) GenerateClueStream(samplesPerBeat int, target *Sample, gain 
 			if err != nil {
 				return err
 			}
-			
-			offset := ((labelBar * g.BeatsPerBar -1) * samplesPerBeat) - len(voiceSample.Data)
+
+			offset := ((labelBar*g.BeatsPerBar - 1) * samplesPerBeat) - len(voiceSample.Data)
 			if offset >= 0 {
 				err := target.MixIn(voiceSample, offset, gain)
 				if err != nil {

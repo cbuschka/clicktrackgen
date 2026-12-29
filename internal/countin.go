@@ -3,7 +3,7 @@ package internal
 import "errors"
 
 // GenerateCountin creates the 2-measure intro buffer
-func (g *Generator) GenerateCountin(samplesPerBeat int, clickAsset *Sample, target *Sample, gain float64) error {
+func (g *Generator) GenerateCountin(samplesPerBeat int, accentClickAsset *Sample, clickAsset *Sample, target *Sample, gain float64) error {
 	if g.CountInBars != 0 && g.CountInBars != 2 {
 		return errors.New("CountInBars must be between 0 or 2.")
 	}
@@ -25,7 +25,12 @@ func (g *Generator) GenerateCountin(samplesPerBeat int, clickAsset *Sample, targ
 			
 			offset := (m * g.BeatsPerBar * samplesPerBeat) + (b * samplesPerBeat)
 			
-			err := target.MixIn(clickAsset, offset, gain)
+			asset := clickAsset
+			if b == 0 {
+				asset = accentClickAsset
+			}
+
+			err := target.MixIn(asset, offset, gain)
 			if err != nil {
 				return err
 			}

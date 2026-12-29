@@ -5,29 +5,31 @@ import (
 )
 
 type Generator struct {
-	BPM          int
-	Bars int
-	BeatsPerBar int
-	CountInBars int
+	BPM                   int
+	Bars                  int
+	BeatsPerBar           int
+	CountInBars           int
+	ClueContdown          bool
 	SongTrackFileName     string
-	ClickTrackFileName     string
+	ClickTrackFileName    string
 	ClueTrackFileName     string
-	CombinedTrackFileName     string
-	AllTrackFileName     string
-	CustomSample *Sample // Optional: User-provided WAV data
-	AccentCustomSample *Sample // Optional: User-provided WAV data
-	Clues []Clue
+	CombinedTrackFileName string
+	AllTrackFileName      string
+	CustomSample          *Sample // Optional: User-provided WAV data
+	AccentCustomSample    *Sample // Optional: User-provided WAV data
+	SubClickSample        *Sample
+	Clues                 []Clue
 }
 
 type Clue struct {
 	Name string
-	Bar int
+	Bar  int
 }
 
 func (g *Generator) Generate() error {
 	samplesPerBeat := (InternalSampleRate * 60) / g.BPM
-        bufferLen := (g.Bars + g.CountInBars) * g.BeatsPerBar * samplesPerBeat
-        buffer := make([]int16, bufferLen)
+	bufferLen := (g.Bars + g.CountInBars) * g.BeatsPerBar * samplesPerBeat
+	buffer := make([]int16, bufferLen)
 	clickTrackSample := &Sample{Rate: InternalSampleRate, Data: buffer}
 
 	err := g.GenerateClickTrack(clickTrackSample)
@@ -42,9 +44,9 @@ func (g *Generator) Generate() error {
 		}
 	}
 
-        buffer = make([]int16, bufferLen)
+	buffer = make([]int16, bufferLen)
 	clueTrackSample := &Sample{Rate: InternalSampleRate, Data: buffer}
-        err = g.GenerateClueStream(samplesPerBeat, clueTrackSample, 1.0)
+	err = g.GenerateClueStream(samplesPerBeat, clueTrackSample, 1.0)
 	if err != nil {
 		return err
 	}
@@ -77,7 +79,7 @@ func (g *Generator) Generate() error {
 
 		songTrackSample.TrimSilence(0.1)
 
-		err = combinedTrackSample.MixIn(songTrackSample, g.CountInBars * g.BeatsPerBar * samplesPerBeat, 1.0)
+		err = combinedTrackSample.MixIn(songTrackSample, g.CountInBars*g.BeatsPerBar*samplesPerBeat, 1.0)
 		if err != nil {
 			return err
 		}
@@ -95,7 +97,7 @@ func (g *Generator) Generate() error {
 
 func (g *Generator) GenerateClickTrack(target *Sample) error {
 	samplesPerBeat := (InternalSampleRate * 60) / g.BPM
-	
+
 	// 1. Prepare assets
 	var clickAsset *Sample
 	var accentClickAsset *Sample
@@ -111,7 +113,7 @@ func (g *Generator) GenerateClickTrack(target *Sample) error {
 	}
 
 	// 2. Generate the Count-in "Module"
-	err := g.GenerateCountin(samplesPerBeat, accentClickAsset, target, 1.0)
+	err := g.GenerateCountin(samplesPerBeat, accentClickAsset, clickAsset, target, 1.0)
 	if err != nil {
 		return err
 	}
@@ -120,18 +122,26 @@ func (g *Generator) GenerateClickTrack(target *Sample) error {
 
 	// 3. Generate the Main Song "Module"
 	songBars := g.Bars
-	
-	for m := 0; m < songBars; m++ {
-		for b := 0; b < g.BeatsPerBar; b++ {
-			offset := samplesForCountIn + (m * g.BeatsPerBar * samplesPerBeat) + (b * samplesPerBeat)
 
-			clickGain := 0.75			
+	subClickFactor := 1
+	if g.SubClickSample != nil {
+		subClickFactor = 2
+	}
+
+	for m := range songBars {
+		for b := 0; b < g.BeatsPerBar*subClickFactor; b++ {
+			offset := samplesForCountIn + (m * g.BeatsPerBar * samplesPerBeat) + (b * samplesPerBeat / subClickFactor)
+
+			clickGain := 0.6
 			asset := clickAsset
 			if b == 0 {
-				clickGain = 1.0
+				clickGain = 0.8
 				asset = accentClickAsset
+			} else if subClickFactor > 1 && b > 0 && b%subClickFactor == subClickFactor-1 {
+				asset = g.SubClickSample
+				clickGain = 0.2
 			}
-		
+
 			err := target.MixIn(asset, offset, clickGain)
 			if err != nil {
 				return err
@@ -145,7 +155,7 @@ func (g *Generator) GenerateClickTrack(target *Sample) error {
 func generateSinePulse(freq float64, duration float64) *Sample {
 	numSamples := int(float64(InternalSampleRate) * duration)
 	pulse := make([]int16, numSamples)
-	for i := 0; i < numSamples; i++ {
+	for i := range numSamples {
 		t := float64(i) / InternalSampleRate
 		// Apply a simple linear decay (Envelope) to avoid digital clicking/popping
 		envelope := 1.0 - (float64(i) / float64(numSamples))

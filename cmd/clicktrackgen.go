@@ -6,6 +6,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+
 	"github.com/cbuschka/clicktrackgen/internal"
 )
 
@@ -36,12 +37,16 @@ func main() {
 	allTrackOut := flag.String("allTrackOut", "all.wav", "Output file")
 	samplePath := flag.String("sample", "", "Path to custom click WAV (optional)")
 	accentSamplePath := flag.String("accentSample", "", "Path to custom click WAV (optional)")
+	subClickSamplePath := flag.String("subClickSample", "", "Path to custom click WAV (optional)")
 	cluesFlag := flag.String("clues", "", "Clues")
+	countinBarsFlag := flag.Int("countinBars", 4, "Number of countin bars")
+	clueCountdownFlag := flag.Bool("clueCountDown", true, "Count down the clues")
 
 	flag.Parse()
 
 	var customData *internal.Sample
 	var accentCustomData *internal.Sample
+	var subClickSample *internal.Sample
 
 	var clues []internal.Clue
 	if *cluesFlag != "" {
@@ -51,7 +56,6 @@ func main() {
 		}
 	}
 
-	// If the user provided a sample, load it into memory
 	if *samplePath != "" {
 		customData, err = internal.ReadSample(*samplePath)
 		if err != nil {
@@ -68,22 +72,36 @@ func main() {
 		fmt.Println("Using custom click sample:", *accentSamplePath)
 	}
 
-	gen := &internal.Generator{
-		BPM:          *bpm,
-		Bars:     *bars,
-		BeatsPerBar: *beatsPerBar,
-		CountInBars: 2,
-		SongTrackFileName: *songTrackIn,
-		ClickTrackFileName:     *clickTrackOut,
-		ClueTrackFileName:     *clueTrackOut,
-		CombinedTrackFileName:     *combinedTrackOut,
-		AllTrackFileName:     *allTrackOut,
-		CustomSample: customData, // Pass the slice (nil if not loaded)
-		AccentCustomSample: accentCustomData, // Pass the slice (nil if not loaded)
-		Clues:        clues,
+	if *subClickSamplePath != "" {
+		subClickSample, err = internal.ReadSample(*subClickSamplePath)
+		if err != nil {
+			log.Fatalf("Could not load sub click sample: %v", err)
+		}
 	}
 
-	fmt.Printf("Generating %d BPM click track (%d bars + 2 count-in)...\n", *bpm, *bars)
+	countinBars := 2
+	if countinBarsFlag != nil {
+		countinBars = *countinBarsFlag
+	}
+
+	gen := &internal.Generator{
+		BPM:                   *bpm,
+		Bars:                  *bars,
+		BeatsPerBar:           *beatsPerBar,
+		CountInBars:           countinBars,
+		ClueContdown:          *clueCountdownFlag,
+		SongTrackFileName:     *songTrackIn,
+		ClickTrackFileName:    *clickTrackOut,
+		ClueTrackFileName:     *clueTrackOut,
+		CombinedTrackFileName: *combinedTrackOut,
+		AllTrackFileName:      *allTrackOut,
+		CustomSample:          customData,       // Pass the slice (nil if not loaded)
+		AccentCustomSample:    accentCustomData, // Pass the slice (nil if not loaded)
+		SubClickSample:        subClickSample,   // Pass the slice (nil if not loaded)
+		Clues:                 clues,
+	}
+
+	fmt.Printf("Generating %d BPM click track (%d bars + %d count-in)...\n", *bpm, *bars, countinBars)
 
 	// 4. Run the "Job"
 	err = gen.Generate()

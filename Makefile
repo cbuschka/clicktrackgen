@@ -3,6 +3,7 @@ build:
 	mkdir -p dist/
 	go build -o dist/clicktrackgen cmd/clicktrackgen.go
 
+#		--subClickSample=samples/Cabasa.wav 
 run:	build
 	./dist/clicktrackgen \
 		--accentSample=samples/Perc_Stick_hi.wav \
@@ -10,6 +11,8 @@ run:	build
 		--songTrackIn=song.wav \
 		--clickTrackOut=click.mp3 \
 		--clueTrackOut=clue.mp3 \
+		--countinBars=2 \
+		--clueCountDown=true \
 		--combinedTrackOut=combined.mp3 \
 		--allTrackOut=all.mp3 \
 		--bpm 150 \
